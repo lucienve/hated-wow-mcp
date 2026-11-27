@@ -1,8 +1,8 @@
 {
   "mcpServers": {
     "wow": {
-      "command": "npx",
-      "args": ["-y", "hated-wow-mcp"],
+      "command": "node",
+      "args": ["/home/lucien/src/hated-wow-mcp/dist/index.js"],
       "env": {
         "WOW_DEFAULT_FLAVOR": "mainline"
       }
