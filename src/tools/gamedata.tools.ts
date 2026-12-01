@@ -15,6 +15,8 @@ import {
   type CacheRootReason,
 } from "../paths.js";
 import { FLAVOR_IDS, flavorForIndexKey, resolveFlavor, syncCommand } from "../config.js";
+import { startSync } from "../sync/bootstrap.js";
+import { STEPS, logPath, readState, syncProgress, type Step } from "../sync/state.js";
 import { READ_ONLY, STALE_AFTER_DAYS, ageInDays, cap, text, type ToolDef } from "./shared.js";
 
 /** "  (12 days old)", flagged once it is old enough to be worth doubting. */
@@ -22,13 +24,13 @@ function age(generatedAt: string): string {
   const days = ageInDays(generatedAt);
   if (days === null) return "";
   if (days < STALE_AFTER_DAYS) return `  (${days} day${days === 1 ? "" : "s"} old)`;
-  return `  (${days} days old — STALE, re-sync recommended)`;
+  return `  (${days} days old, STALE, re-sync recommended)`;
 }
 
 /** Why the synced data landed where it did, in words a user can act on. */
 const CACHE_ROOT_REASONS: Record<CacheRootReason, string> = {
   env: "set by WOW_MCP_DATA_DIR",
-  checkout: "git checkout — data kept beside the source",
+  checkout: "git checkout: data kept beside the source",
   legacy: "existing sync found in the package directory",
   cache: "OS cache directory",
 };
@@ -58,7 +60,7 @@ export const gameDataTools: ToolDef[] = [
         includeNonInterface: z
           .boolean()
           .optional()
-          .describe("Search beyond interface/** — models, maps, sounds. Requires the full index."),
+          .describe("Search beyond interface/**: models, maps, sounds. Requires the full index."),
         limit: z.number().int().min(1).max(200).optional(),
       },
     },
@@ -67,8 +69,8 @@ export const gameDataTools: ToolDef[] = [
 
       if (includeNonInterface && !files.hasFull) {
         return text(
-          "The full file index is not built — only interface/** is available.\n\n" +
-            "Run `npm run sync-game-data -- --full` to index models, maps and sounds " +
+          "The full file index is not built; only interface/** is available.\n\n" +
+            `Run \`${syncCommand("game-data", "--full")}\` to index models, maps and sounds ` +
             "as well (this makes the index considerably larger).",
         );
       }
@@ -208,13 +210,19 @@ export const gameDataTools: ToolDef[] = [
       title: "Show game data availability",
       annotations: READ_ONLY,
       description:
-        "Report which game data sets are synced — the file/FileDataID index and the " +
-        "texture atlas index — with counts and sync dates, and what to run for any " +
-        "that are missing. Use this when a game data lookup returns nothing.",
+        "Report which game data sets are synced (the file/FileDataID index and the " +
+        "texture atlas index) with counts and sync dates, the progress of any " +
+        "background sync, and what to run for anything missing. Use this when a game data lookup returns nothing.",
       inputSchema: {},
     },
     handler: async () => {
       const lines: string[] = ["Game data sets", ""];
+
+      const running = syncProgress();
+      if (running) lines.push(`  ${running}`, "");
+      for (const [step, problem] of Object.entries(readState().failed ?? {})) {
+        lines.push(`  Last ${step} sync failed: ${problem}`, `    log: ${logPath()}`, "");
+      }
 
       lines.push(
         "  Locations",
@@ -274,6 +282,42 @@ export const gameDataTools: ToolDef[] = [
       }
 
       return text(lines.join("\n"));
+    },
+  },
+
+  {
+    name: "wow_data_sync",
+    config: {
+      title: "Download or refresh game data",
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+      description:
+        "Download or refresh the synced data sets (Blizzard's UI source, the FileDataID " +
+        "listfile and atlases, the exporter's table layouts) from their public mirrors, in " +
+        "the background. Returns at once; wow_data_status shows progress. A first run starts " +
+        "this by itself, so call it only when a data set is missing, stale after a patch, or " +
+        "wanted for another client.",
+      inputSchema: {
+        what: z
+          .enum(["all", ...STEPS])
+          .optional()
+          .describe("Which data set. Defaults to all of them."),
+        flavor: z
+          .enum(FLAVOR_IDS)
+          .optional()
+          .describe("Fetch for this client only. Defaults to your default client plus every installed one."),
+      },
+    },
+    handler: async ({ what, flavor }) => {
+      const steps: Step[] = !what || what === "all" ? [...STEPS] : [what as Step];
+      const key = flavor ? resolveFlavor(flavor as string).apiIndex : undefined;
+      // The exporter's table layouts are shared by every client.
+      const started = startSync(steps, (step) => (key && step !== "model-data" ? [key] : []));
+      return text(
+        started
+          ? `Started: ${steps.join(", ")}. A first download takes a few minutes, a refresh much less. ` +
+              "wow_data_status shows progress, and tools use the new data as soon as it lands."
+          : (syncProgress() ?? "A sync is already running. wow_data_status shows progress."),
+      );
     },
   },
 ];

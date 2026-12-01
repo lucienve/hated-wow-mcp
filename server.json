@@ -8,12 +8,12 @@
     "source": "github"
   },
   "websiteUrl": "https://github.com/RdyGaming/hated-wow-mcp#readme",
-  "version": "0.9.0",
+  "version": "0.10.1",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "hated-wow-mcp",
-      "version": "0.9.0",
+      "version": "0.10.1",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
@@ -44,6 +44,14 @@
           "description": "Where synced UI source and game data are stored. Defaults to the OS cache directory.",
           "isRequired": false,
           "format": "filepath"
+        },
+        {
+          "name": "WOW_MCP_AUTO_SYNC",
+          "description": "Set to off to stop the first run from downloading the larger data sets in the background.",
+          "isRequired": false,
+          "format": "string",
+          "default": "on",
+          "choices": ["on", "off"]
         }
       ]
     }

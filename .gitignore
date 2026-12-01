@@ -18,3 +18,9 @@ data/uisource-index.json
 data/files-index.json
 data/atlas-index*.json
 data/wowexport/
+data/sync-state.json*
+data/sync.l*
+# The one-click bundle, built by npm run mcpb
+build/
+# Left by an interrupted sync
+data/**/*.tmp

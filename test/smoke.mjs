@@ -958,7 +958,7 @@ await verify("the server speaks MCP over stdio and lists every tool", async () =
   });
 });
 
-await verify("no tool schema carries keywords that Gemini-based or Draft 2020-12 clients reject", async () => {
+await verify("no tool schema carries keywords that strict clients reject", async () => {
   await withServer(async ({ request }) => {
     const { tools } = (await request("tools/list", {})).result;
     const bad = [];
@@ -968,16 +968,16 @@ await verify("no tool schema carries keywords that Gemini-based or Draft 2020-12
       for (const [k, v] of Object.entries(node)) {
         if (k === "$schema" || (k === "additionalProperties" && typeof v === "boolean")) {
           bad.push(`${tool}: ${k}`);
-        } else if (k === "additionalItems" || k === "prefixItems") {
-          bad.push(`${tool}: ${k}`);
-        } else if (k === "items" && Array.isArray(v)) {
-          bad.push(`${tool}: ${k} (tuple array)`);
+        }
+        // Draft-07 tuples (items array / additionalItems) and Draft 2020-12 prefixItems fail strict clients.
+        if ((k === "items" && Array.isArray(v)) || k === "additionalItems" || k === "prefixItems") {
+          bad.push(`${tool}: ${k} (tuple)`);
         }
         walk(v, tool);
       }
     };
     for (const t of tools) walk(t.inputSchema, t.name);
-    assert.deepEqual(bad, [], `these fail Gemini/2020-12 function declarations:\n  ${bad.join("\n  ")}`);
+    assert.deepEqual(bad, [], `these fail strict clients:\n  ${bad.join("\n  ")}`);
   });
 });
 
@@ -1004,13 +1004,15 @@ await verify("every tool declares annotations and only the scaffold can write", 
     const { tools } = (await request("tools/list", {})).result;
     for (const t of tools) {
       assert.ok(t.annotations, `${t.name} declares no annotations`);
-      if (["wow_addon_scaffold", "wow_model_export", "wow_creature_export", "wow_texture_export", "wow_map_export", "wow_item_search"].includes(t.name)) {
+      if (t.name === "wow_data_sync") {
+        assert.equal(t.annotations.readOnlyHint, false, "it writes the data folder");
+      } else if (["wow_addon_scaffold", "wow_model_export", "wow_creature_export", "wow_texture_export", "wow_map_export", "wow_item_search"].includes(t.name)) {
         assert.equal(t.annotations.readOnlyHint, false, `${t.name} writes files`);
         assert.equal(t.annotations.destructiveHint, true, "and can overwrite them");
       } else {
         assert.equal(t.annotations.readOnlyHint, true, `${t.name} should be read-only`);
       }
-      assert.equal(t.annotations.openWorldHint, false, `${t.name} reaches nothing beyond the machine`);
+      assert.equal(t.annotations.openWorldHint, t.name === "wow_data_sync", `${t.name}: only the sync reaches beyond the machine`);
     }
   });
 });
@@ -1234,6 +1236,67 @@ await verify("the newest real wago build is picked per client", async () => {
   for (const key of new Set(Object.values(FLAVORS).map((f) => f.apiIndex))) {
     assert.ok(WAGO_PRODUCT[key], `${key} has no wago product, so its atlas can never be built`);
   }
+});
+
+console.log("\n== First run sync and install snippets ==");
+
+await verify("the sync lock admits one process and a dead one does not hold it", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { tmpdir } = await import("node:os");
+  const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const dir = mkdtempSync(join(tmpdir(), "wowsync-"));
+  // A separate process, because the data folder is resolved once per process.
+  const script = `
+    const s = await import(${JSON.stringify(new URL("../dist/sync/state.js", import.meta.url).href)});
+    const b = await import(${JSON.stringify(new URL("../dist/sync/bootstrap.js", import.meta.url).href)});
+    const out = { stale: s.acquireLock(), second: s.acquireLock() };
+    out.missing = b.stepsToBootstrap();
+    s.writeState({ steps: ["game-data"], current: "game-data", attempted: { "ui-source": new Date().toISOString() } });
+    out.progress = s.syncProgress();
+    out.backoff = b.stepsToBootstrap();
+    out.later = b.stepsToBootstrap(Date.now() + 2 * 3600 * 1000);
+    s.releaseLock();
+    out.idle = s.syncProgress();
+    console.log(JSON.stringify(out));`;
+  try {
+    const dead = spawnSync(process.execPath, ["-e", ""]).pid;
+    writeFileSync(join(dir, "sync.lock"), String(dead));
+    const run = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
+      encoding: "utf8",
+      env: { ...process.env, WOW_MCP_DATA_DIR: dir },
+    });
+    const out = JSON.parse(run.stdout || assert.fail(run.stderr));
+    assert.equal(out.stale, true, "a lock left by a dead process must not block");
+    assert.equal(out.second, false, "two syncs at once");
+    assert.equal(out.missing.length, 3);
+    assert.match(out.progress, /downloading/);
+    assert.ok(!out.backoff.includes("ui-source"), "a step that just ran must not repeat on every launch");
+    assert.equal(out.later.length, 3);
+    assert.equal(out.idle, null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+await verify("every install button and plugin file runs the published package", async () => {
+  const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
+  const expected = { command: "npx", args: ["-y", "hated-wow-mcp"] };
+  const cursor = new URL(readme.match(/https:\/\/cursor\.com\/en\/install-mcp[^)]+/)[0]);
+  assert.deepEqual(JSON.parse(Buffer.from(cursor.searchParams.get("config"), "base64").toString()), expected);
+  const vscode = new URL(readme.match(/https:\/\/insiders\.vscode\.dev\/redirect[^)]+/)[0]).searchParams.get("url");
+  assert.deepEqual(JSON.parse(decodeURIComponent(vscode.split("?")[1])), { name: "wow", ...expected });
+  const json = async (p) => JSON.parse(await readFile(new URL(`../${p}`, import.meta.url), "utf8"));
+  // The plugin pins the version: the directory refuses an unpinned package.
+  const pkg = await json("package.json");
+  assert.deepEqual((await json("plugin/.mcp.json")).mcpServers.wow, {
+    command: "npx",
+    args: ["-y", `hated-wow-mcp@${pkg.version}`],
+  }, "bump plugin/.mcp.json with package.json");
+  assert.equal((await json("plugin/.claude-plugin/plugin.json")).version, pkg.version, "bump plugin.json with package.json");
+  const market = await json(".claude-plugin/marketplace.json");
+  assert.equal(market.plugins[0].name, (await json("plugin/.claude-plugin/plugin.json")).name);
+  for (const block of readme.matchAll(/```json\n([\s\S]*?)```/g)) JSON.parse(block[1]);
 });
 
 console.log("\n== MCP Registry metadata ==");
