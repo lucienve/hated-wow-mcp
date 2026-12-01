@@ -2,14 +2,15 @@
 
 ## Overview
 
-`hated-wow-mcp` is an MCP (Model Context Protocol) server providing 28 tools for
+`hated-wow-mcp` is an MCP (Model Context Protocol) server providing 29 tools for
 World of Warcraft addon development and asset extraction. It supports Retail
 (Midnight/The War Within), Classic (Mists/Cata/Wrath/TBC), Classic Era
 (Vanilla), and WoW Forever (Camelot). It supplies in-game Lua API signatures,
 Blizzard's UI FrameXML and Lua source, CVars, FileDataIDs, texture atlases, Lua
-linting, XML/TOC validation, addon scaffolding, local item and hotfix cache
-(`DBCache.bin`) search, and headless export of creatures, NPCs, props,
-buildings, and zone terrain from a local install to glTF/OBJ with PNG textures.
+linting, XML/TOC validation, addon scaffolding, automatic first-run background
+sync (`wow_data_sync`), local item and hotfix cache (`DBCache.bin`) search, and
+headless export of creatures, NPCs, props, buildings, and zone terrain from a
+local install to glTF/OBJ with PNG textures.
 
 In this repository, it also bundles an Antigravity plugin with rules and 4
 specialized skills in `plugins/wow`.
@@ -18,8 +19,8 @@ specialized skills in `plugins/wow`.
 
 - **Upstream Repository:**
   [RdyGaming/hated-wow-mcp](https://github.com/RdyGaming/hated-wow-mcp)
-- **Synchronized Release:** `v0.9.0` (commit
-  `41d7579a4eea3a8e566c707226ca00bdd6e2bcee`)
+- **Synchronized Release:** `v0.10.1` (commit
+  `4bc1e7fb061364089e4df778a138f8f572d163cc`)
 
 ### Merged Upstream Releases & Milestones
 
@@ -84,20 +85,36 @@ specialized skills in `plugins/wow`.
      `outputFile` (`readOnlyHint: false`).
    - Added `Item` and `ItemSparse` to `DBD_TABLES` in `src/sync/model-data.ts`.
 
+8. **v0.10.0 / v0.10.1 (First-Run Background Sync, Claude Plugin & `.mcpb`):**
+   - Added automatic first-run background worker sync (`src/sync/bootstrap.ts`,
+     `src/sync/state.ts`, `WOW_MCP_AUTO_SYNC`), 29th tool `wow_data_sync`
+     (`src/tools/gamedata.tools.ts`), 1-hour failed-step backoff, and orphaned
+     git clone recovery.
+   - Aligned `wow_map_export` `tiles` schema (`length(2)`) for JSON Schema
+     Draft 2020-12 compatibility (fork retains `prefixItems` check in
+     `test/smoke.mjs` for Zod v4).
+   - Added Claude Code plugin (`plugin/.claude-plugin/*`,
+     `.claude-plugin/marketplace.json`), `.mcpb` desktop bundle
+     (`scripts/build-mcpb.mjs`, `.github/workflows/release.yml`), privacy
+     policy, and WoW Forever API index sync (`+2/-1`).
+
 ## Local Customizations
 
 - **Antigravity Plugin (`plugins/wow`):**
-  - Registered MCP server configuration in `plugins/wow/mcp_config.json`.
+  - Registered MCP server configuration in `plugins/wow/mcp_config.json`
+    (pointing to the local source tree build `dist/index.js`).
   - Conditional addon development and 3D asset export rules in
     `plugins/wow/rules/wow_addon_development.md` using `trigger: model_decision`
     frontmatter for progressive disclosure (preventing rule pollution in non-WoW
     projects).
   - Four on-demand skills: `wow-addon-feature`, `wow-addon-troubleshoot`,
     `wow-addon-scaffold`, and `wow-model-export`.
-- **Dependency Tracking:**
+- **Dependency & Compiler Compatibility:**
   - Modernized dependency versions (`fast-xml-parser` v5, `zod` v4,
-    `@types/node` v26, `typescript` v7, `tsx` v4, `express` v5).
+    `@types/node` 26.6.11, `cross-spawn` 7.1.2, `typescript` v7, `tsx` v4,
+    `express` v5).
   - Configured Dependabot and lifecycle scripts allowlisting (`allowScripts` in
     `package.json`).
   - Added `"types": ["node"]` in `tsconfig.json` for TypeScript 7 +
-    `@types/node` 26 compatibility.
+    `@types/node` 26 compatibility, and narrowed `err: unknown` in
+    `src/sync/bootstrap.ts`.

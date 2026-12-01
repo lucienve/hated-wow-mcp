@@ -57,7 +57,7 @@ requires synced metadata tables:
    ```
 
 2. **Verify Synced Data Sets:** Call `wow_data_status` to ensure data sets are
-   present:
+   present (and check background sync progress if a first-run sync is active):
 
    ```json
    {}
@@ -65,13 +65,16 @@ requires synced metadata tables:
 
    All 8 local game-file tools (the 7 model, creature, texture, and terrain
    tools plus `wow_item_search`, covered in `wow-addon-feature`) share two
-   prerequisites:
+   prerequisites. First-run background sync fetches these automatically on
+   installed servers; otherwise call `wow_data_sync` (`what: "game-data"`,
+   `"model-data"`, or `"all"`) or run the checkout sync scripts:
    - **`sync game-data`**: Fetches the community FileDataID listfile
      (`community-listfile.csv`).
    - **`sync model-data`**: Fetches WoWDBDefs column definitions (`.dbd`) and
      TACTKeys decryption keys. Installs synced prior to server version 0.9.0
-     must re-run `sync model-data` for `Item.dbd` and `ItemSparse.dbd` (and
-     pre-0.8.0 installs need it for `NPCModelItemSlotDisplayInfo.dbd`).
+     must re-run `sync model-data` (or `wow_data_sync`) for `Item.dbd` and
+     `ItemSparse.dbd` (and pre-0.8.0 installs need it for
+     `NPCModelItemSlotDisplayInfo.dbd`).
 
    > [!NOTE] The first tool call that opens CASC storage (`wow_model_export`,
    > `wow_creature_search`, `wow_creature_export`, `wow_map_search`,

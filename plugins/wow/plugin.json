@@ -1,6 +1,6 @@
 {
   "name": "wow",
-  "version": "0.9.0",
+  "version": "0.10.1",
   "description": "Expert World of Warcraft addon development, item hotfix lookup, and asset extraction plugin providing specialized skills for feature implementation (including local item database and DBCache.bin lookups), taint & runtime error troubleshooting, scaffolding/audit gates, and headless 3D model/creature/texture/terrain export using the wow MCP server.",
   "author": {
     "name": "Antigravity"

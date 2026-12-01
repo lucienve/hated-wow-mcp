@@ -42,7 +42,9 @@ the following principles:
   `wow_ui_read_file`, and `wow_ui_list_packages` to observe how stock FrameXML
   handles similar patterns.
 - Pass the appropriate `flavor` parameter to all UI source tools. Unsynced
-  flavors return clear sync instructions rather than falling back to Retail.
+  flavors return clear sync instructions (or call `wow_data_sync` with
+  `what: "ui-source"` and the target `flavor`) rather than falling back to
+  Retail.
 
 ## 3. Execution Taint, Secret Values & Combat Lockdown
 
@@ -87,10 +89,12 @@ the following principles:
 ## 5. Local CASC Exports & Item Hotfix Cache Lookups
 
 - **Verify Prerequisites:** Ensure local game storage and data sets are ready.
-  Check `wow_install_info` and `wow_data_status`. Local model, creature,
-  texture, terrain, and item search tools require both `sync game-data` and
-  `sync model-data` (which includes `Item.dbd` and `ItemSparse.dbd` in v0.9.0+).
-  The first tool call that opens CASC storage takes ~30–40 seconds.
+  Check `wow_install_info` and `wow_data_status`. First-run background sync
+  fetches missing sets automatically on non-checkout installs; when a data set
+  is missing or stale, call `wow_data_sync` (or run `sync game-data` and
+  `sync model-data` from a checkout, including `Item.dbd` and `ItemSparse.dbd`
+  in v0.9.0+). The first tool call that opens CASC storage takes ~30–40
+  seconds.
 - **Item & Hotfix Cache Lookups (`wow_item_search`):**
   - `wow_item_search` queries local CASC `Item` and `ItemSparse` DB2 tables
     overlaid with `Cache/ADB/<locale>/DBCache.bin` (essential on WoW Forever,

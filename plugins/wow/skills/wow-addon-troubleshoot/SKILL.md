@@ -90,8 +90,8 @@ When presented with a Lua error or stack trace:
 #### 2. Check Data Staleness
 
 If an API signature seems unexpectedly different or missing, run `wow_api_stats`
-and `wow_data_status` to verify whether the server's synced indexes are more
-than 30 days old.
+and `wow_data_status` to verify whether the server's synced indexes are missing
+or more than 30 days old, and call `wow_data_sync` to refresh them if needed.
 
 ---
 

@@ -278,9 +278,10 @@ Never guess texture paths or invent hardcoded file strings.
      disk, `wow_item_search` sets `readOnlyHint: false` — always pass an
      explicit destination path.
    - **Prerequisites & Limits:** Requires `sync game-data` and `sync model-data`
-     (including `Item.dbd` and `ItemSparse.dbd` added in v0.9.0) plus a local
-     WoW install; the first CASC open takes ~40 seconds. Cannot report drop or
-     loot sources (those live server-side).
+     (including `Item.dbd` and `ItemSparse.dbd` added in v0.9.0; call
+     `wow_data_sync` if missing or stale) plus a local WoW install; the first
+     CASC open takes ~40 seconds. Cannot report drop or loot sources (those
+     live server-side).
 
 ---
 
