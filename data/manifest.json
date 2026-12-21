@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-07T17:58:43.606Z",
+  "generatedAt": "2026-12-21T13:54:08.931Z",
   "flavors": {
     "mainline": {
-      "functions": 6680,
+      "functions": 6681,
       "events": 1822,
       "tables": 1779,
       "globals": 7151,
